@@ -1,6 +1,6 @@
 {
   "name": "skale2",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,9 +9,16 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@tensorflow/tfjs": "~4.11.0",
+    "@upscalerjs/esrgan-slim": "1.0.0-beta.12",
+    "@upscalerjs/maxim-deblurring": "0.1.0",
+    "@upscalerjs/maxim-denoising": "0.1.0",
+    "geist": "^1.6.0-beta.5",
     "next": "16.1.6",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "upscaler": "1.0.0-beta.19"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
