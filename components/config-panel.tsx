@@ -98,7 +98,11 @@ export function ConfigPanel({
 
   const handleScaleChange = useCallback(
     (value: string) => {
-      onConfigChange({ ...config, scale: parseInt(value) });
+      const parsedScale = parseInt(value, 10);
+      onConfigChange({
+        ...config,
+        scale: Number.isNaN(parsedScale) ? config.scale : parsedScale,
+      });
     },
     [config, onConfigChange],
   );

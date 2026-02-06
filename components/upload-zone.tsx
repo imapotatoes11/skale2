@@ -63,7 +63,10 @@ export function UploadZone({ onUpload }: UploadZoneProps) {
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") handleClick();
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleClick();
+        }
       }}
       style={{
         border: `1px dashed ${isDragOver ? "var(--accent)" : "var(--border-hover)"}`,
