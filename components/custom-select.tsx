@@ -47,11 +47,15 @@ export function CustomSelect({
   // Focus listbox when opening
   useEffect(() => {
     if (isOpen) {
-      setFocusedIndex(selectedIndex >= 0 ? selectedIndex : 0);
       // Focus the listbox so keyboard events work immediately
       listboxRef.current?.focus();
     }
-  }, [isOpen, selectedIndex]);
+  }, [isOpen]);
+
+  const openDropdown = useCallback(() => {
+    setIsOpen(true);
+    setFocusedIndex(selectedIndex >= 0 ? selectedIndex : 0);
+  }, [selectedIndex]);
 
   const handleSelect = useCallback(
     (optionValue: string) => {
@@ -69,15 +73,15 @@ export function CustomSelect({
         case " ":
         case "ArrowDown":
           e.preventDefault();
-          setIsOpen(true);
+          openDropdown();
           break;
         case "ArrowUp":
           e.preventDefault();
-          setIsOpen(true);
+          openDropdown();
           break;
       }
     },
-    [],
+    [openDropdown],
   );
 
   const handleListboxKeyDown = useCallback(
@@ -135,7 +139,13 @@ export function CustomSelect({
 
       <button
         ref={triggerRef}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          if (isOpen) {
+            setIsOpen(false);
+          } else {
+            openDropdown();
+          }
+        }}
         onKeyDown={handleTriggerKeyDown}
         type="button"
         aria-haspopup="listbox"
