@@ -243,12 +243,12 @@ export async function processImage(
     const canvas = document.createElement("canvas");
     
     // Clamp values to [0, 255] range to handle any out-of-range predictions
-    const clipped = resultTensor.clipByValue(0, 255) as TF.Tensor3D;
+    const clampedTensor = resultTensor.clipByValue(0, 255) as TF.Tensor3D;
     
     try {
-      await tf.browser.toPixels(clipped, canvas);
+      await tf.browser.toPixels(clampedTensor, canvas);
     } finally {
-      clipped.dispose();
+      clampedTensor.dispose();
     }
     
     onProgress({
