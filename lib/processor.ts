@@ -17,10 +17,10 @@ function isWebGLAvailable(): boolean {
   }
 }
 
-function canvasScale(
+async function canvasScaleAsync(
   image: HTMLImageElement,
   scale: number,
-): string {
+): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth * scale;
   canvas.height = image.naturalHeight * scale;
@@ -28,10 +28,15 @@ function canvasScale(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/png");
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Failed to create blob"));
+    }, "image/png");
+  });
 }
 
-function canvasDenoise(image: HTMLImageElement): string {
+async function canvasDenoiseAsync(image: HTMLImageElement): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
@@ -47,10 +52,15 @@ function canvasDenoise(image: HTMLImageElement): string {
   ctx.drawImage(image, 0, 0);
   ctx.globalAlpha = 1.0;
 
-  return canvas.toDataURL("image/png");
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Failed to create blob"));
+    }, "image/png");
+  });
 }
 
-function canvasDeblur(image: HTMLImageElement): string {
+async function canvasDeblurAsync(image: HTMLImageElement): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
@@ -66,27 +76,39 @@ function canvasDeblur(image: HTMLImageElement): string {
   ctx.filter = "none";
   ctx.globalCompositeOperation = "source-over";
 
-  return canvas.toDataURL("image/png");
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Failed to create blob"));
+    }, "image/png");
+  });
 }
 
-function runCanvasFallback(
+async function runCanvasFallback(
   image: HTMLImageElement,
   config: ProcessConfig,
   onProgress: ProgressCallback,
-): string {
+): Promise<string> {
+  // Report loading phase even for fallback
   onProgress({
-    step: "encoding",
-    progress: 0.5,
-    message: "Using canvas fallback...",
+    step: "loading-model",
+    progress: 1,
+    message: "Using canvas fallback (WebGL unavailable)...",
   });
 
-  let dataUrl: string;
+  onProgress({
+    step: "inferencing",
+    progress: 0.5,
+    message: "Processing with canvas fallback...",
+  });
+
+  let blob: Blob;
   if (config.purpose === "upscale") {
-    dataUrl = canvasScale(image, config.scale);
+    blob = await canvasScaleAsync(image, config.scale);
   } else if (config.purpose === "denoise") {
-    dataUrl = canvasDenoise(image);
+    blob = await canvasDenoiseAsync(image);
   } else {
-    dataUrl = canvasDeblur(image);
+    blob = await canvasDeblurAsync(image);
   }
 
   onProgress({
@@ -95,7 +117,7 @@ function runCanvasFallback(
     message: "Complete (canvas fallback)",
   });
 
-  return dataUrl;
+  return URL.createObjectURL(blob);
 }
 
 export async function processImage(
@@ -105,7 +127,7 @@ export async function processImage(
 ): Promise<{ dataUrl: string; usedFallback: boolean }> {
   // Check WebGL
   if (!isWebGLAvailable()) {
-    const dataUrl = runCanvasFallback(image, config, onProgress);
+    const dataUrl = await runCanvasFallback(image, config, onProgress);
     return { dataUrl, usedFallback: true };
   }
 
@@ -131,18 +153,45 @@ export async function processImage(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let model: any;
 
-    if (config.purpose === "upscale") {
-      if (config.scale === 4) {
-        model = (await import("@upscalerjs/esrgan-slim/4x")).default;
-      } else if (config.scale === 8) {
-        model = (await import("@upscalerjs/esrgan-slim/8x")).default;
-      } else {
-        model = (await import("@upscalerjs/esrgan-slim/2x")).default;
+    // First, try to use the explicitly selected model if provided
+    if (config.model) {
+      switch (config.model) {
+        case "esrgan-slim":
+          // For esrgan-slim, use the scale to determine which variant
+          if (config.purpose === "upscale") {
+            if (config.scale === 4) {
+              model = (await import("@upscalerjs/esrgan-slim/4x")).default;
+            } else if (config.scale === 8) {
+              model = (await import("@upscalerjs/esrgan-slim/8x")).default;
+            } else {
+              model = (await import("@upscalerjs/esrgan-slim/2x")).default;
+            }
+          }
+          break;
+        case "maxim-denoise":
+          model = (await import("@upscalerjs/maxim-denoising")).default;
+          break;
+        case "maxim-deblur":
+          model = (await import("@upscalerjs/maxim-deblurring")).default;
+          break;
       }
-    } else if (config.purpose === "denoise") {
-      model = (await import("@upscalerjs/maxim-denoising")).default;
-    } else if (config.purpose === "deblur") {
-      model = (await import("@upscalerjs/maxim-deblurring")).default;
+    }
+
+    // If no model was loaded via config.model, fall back to purpose/scale-based selection
+    if (!model) {
+      if (config.purpose === "upscale") {
+        if (config.scale === 4) {
+          model = (await import("@upscalerjs/esrgan-slim/4x")).default;
+        } else if (config.scale === 8) {
+          model = (await import("@upscalerjs/esrgan-slim/8x")).default;
+        } else {
+          model = (await import("@upscalerjs/esrgan-slim/2x")).default;
+        }
+      } else if (config.purpose === "denoise") {
+        model = (await import("@upscalerjs/maxim-denoising")).default;
+      } else if (config.purpose === "deblur") {
+        model = (await import("@upscalerjs/maxim-deblurring")).default;
+      }
     }
 
     onProgress({
@@ -160,8 +209,9 @@ export async function processImage(
 
     const upscaler = new Upscaler({ model });
 
+    // Use tensor output which is more efficient
     const result = await upscaler.upscale(image, {
-      output: "base64",
+      output: "tensor",
       patchSize: config.purpose === "upscale" ? 64 : undefined,
       padding: config.purpose === "upscale" ? 4 : undefined,
       progress: (progress: number) => {
@@ -176,11 +226,32 @@ export async function processImage(
     // Step 3: Encoding
     onProgress({
       step: "encoding",
-      progress: 0.5,
-      message: "Encoding result...",
+      progress: 0.3,
+      message: "Converting result to image...",
+    });
+
+    // Convert tensor to canvas and then to blob
+    const tf = await import("@tensorflow/tfjs");
+    const canvas = document.createElement("canvas");
+    await tf.browser.toPixels(result as tf.Tensor3D, canvas);
+    
+    onProgress({
+      step: "encoding",
+      progress: 0.6,
+      message: "Creating blob...",
+    });
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((b) => {
+        if (b) resolve(b);
+        else reject(new Error("Failed to create blob"));
+      }, "image/png");
     });
 
     upscaler.dispose();
+    (result as tf.Tensor3D).dispose();
+
+    const objectUrl = URL.createObjectURL(blob);
 
     onProgress({
       step: "encoding",
@@ -188,10 +259,10 @@ export async function processImage(
       message: "Complete",
     });
 
-    return { dataUrl: result as string, usedFallback: false };
+    return { dataUrl: objectUrl, usedFallback: false };
   } catch (error) {
     console.error("ML processing failed, falling back to canvas:", error);
-    const dataUrl = runCanvasFallback(image, config, onProgress);
+    const dataUrl = await runCanvasFallback(image, config, onProgress);
     return { dataUrl, usedFallback: true };
   }
 }
