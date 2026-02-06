@@ -242,9 +242,9 @@ export async function processImage(
     const resultTensor = result as TF.Tensor3D;
     const canvas = document.createElement("canvas");
     
-    // Clamp values to [0, 255] range to handle any out-of-range predictions
+    // Clamp values to [0, 255] range to handle any out-of-range predictions.
+    // Use try/finally to ensure tensor cleanup even if toPixels() throws.
     const clampedTensor = resultTensor.clipByValue(0, 255) as TF.Tensor3D;
-    
     try {
       await tf.browser.toPixels(clampedTensor, canvas);
     } finally {
