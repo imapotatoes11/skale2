@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback } from "react";
 
 interface ImageCompareProps {
   beforeSrc: string;
@@ -31,7 +31,7 @@ export function ImageCompare({
     (e: React.PointerEvent) => {
       setIsDragging(true);
       updatePosition(e.clientX);
-      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     },
     [updatePosition],
   );

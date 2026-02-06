@@ -23,9 +23,13 @@ export function CustomSelect({
   onChange,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [focusedIndex, setFocusedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
 
   const selected = options.find((o) => o.value === value);
+  const selectedIndex = options.findIndex((o) => o.value === value);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -40,17 +44,82 @@ export function CustomSelect({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Focus listbox when opening
+  useEffect(() => {
+    if (isOpen) {
+      setFocusedIndex(selectedIndex >= 0 ? selectedIndex : 0);
+      // Focus the listbox so keyboard events work immediately
+      listboxRef.current?.focus();
+    }
+  }, [isOpen, selectedIndex]);
+
   const handleSelect = useCallback(
     (optionValue: string) => {
       onChange(optionValue);
       setIsOpen(false);
+      triggerRef.current?.focus();
     },
     [onChange],
+  );
+
+  const handleTriggerKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      switch (e.key) {
+        case "Enter":
+        case " ":
+        case "ArrowDown":
+          e.preventDefault();
+          setIsOpen(true);
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          setIsOpen(true);
+          break;
+      }
+    },
+    [],
+  );
+
+  const handleListboxKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      switch (e.key) {
+        case "ArrowDown":
+          e.preventDefault();
+          setFocusedIndex((prev) => Math.min(prev + 1, options.length - 1));
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          setFocusedIndex((prev) => Math.max(prev - 1, 0));
+          break;
+        case "Enter":
+        case " ":
+          e.preventDefault();
+          if (focusedIndex >= 0) {
+            handleSelect(options[focusedIndex].value);
+          }
+          break;
+        case "Escape":
+          e.preventDefault();
+          setIsOpen(false);
+          triggerRef.current?.focus();
+          break;
+        case "Home":
+          e.preventDefault();
+          setFocusedIndex(0);
+          break;
+        case "End":
+          e.preventDefault();
+          setFocusedIndex(options.length - 1);
+          break;
+      }
+    },
+    [focusedIndex, options, handleSelect],
   );
 
   return (
     <div ref={containerRef} style={{ position: "relative" }}>
       <label
+        id={`${label}-label`}
         style={{
           display: "block",
           fontSize: "11px",
@@ -65,8 +134,13 @@ export function CustomSelect({
       </label>
 
       <button
+        ref={triggerRef}
         onClick={() => setIsOpen(!isOpen)}
+        onKeyDown={handleTriggerKeyDown}
         type="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-labelledby={`${label}-label`}
         style={{
           width: "100%",
           display: "inline-flex",
@@ -97,6 +171,14 @@ export function CustomSelect({
 
       {isOpen && (
         <div
+          ref={listboxRef}
+          role="listbox"
+          aria-labelledby={`${label}-label`}
+          aria-activedescendant={
+            focusedIndex >= 0 ? `option-${options[focusedIndex].value}` : undefined
+          }
+          tabIndex={-1}
+          onKeyDown={handleListboxKeyDown}
           style={{
             position: "absolute",
             top: "100%",
@@ -110,11 +192,14 @@ export function CustomSelect({
             zIndex: 50,
           }}
         >
-          {options.map((option) => (
-            <button
+          {options.map((option, index) => (
+            <div
               key={option.value}
+              id={`option-${option.value}`}
+              role="option"
+              aria-selected={option.value === value}
               onClick={() => handleSelect(option.value)}
-              type="button"
+              onMouseEnter={() => setFocusedIndex(index)}
               style={{
                 width: "100%",
                 display: "flex",
@@ -126,16 +211,10 @@ export function CustomSelect({
                   option.value === value
                     ? "var(--text-primary)"
                     : "var(--text-secondary)",
-                background: "transparent",
-                border: "none",
+                background:
+                  focusedIndex === index ? "var(--bg-hover)" : "transparent",
                 cursor: "pointer",
                 transition: "background var(--duration) var(--ease)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "var(--bg-hover)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "transparent";
               }}
             >
               <div style={{ textAlign: "left" }}>
@@ -159,7 +238,7 @@ export function CustomSelect({
                   style={{ color: "var(--accent)", flexShrink: 0 }}
                 />
               )}
-            </button>
+            </div>
           ))}
         </div>
       )}
