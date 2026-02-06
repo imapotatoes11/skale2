@@ -41,6 +41,16 @@ const MODEL_OPTIONS: Record<
       label: "ESRGAN Slim",
       description: "Fast, lightweight super-resolution",
     },
+    {
+      value: "esrgan-medium",
+      label: "ESRGAN Medium",
+      description: "Balanced speed and quality",
+    },
+    {
+      value: "esrgan-thick",
+      label: "ESRGAN Thick",
+      description: "Maximum quality, slower inference",
+    },
   ],
   denoise: [
     {
@@ -60,7 +70,9 @@ const MODEL_OPTIONS: Record<
 
 const SCALE_OPTIONS = [
   { value: "2", label: "2\u00d7", description: "Double resolution" },
+  { value: "3", label: "3\u00d7", description: "Triple resolution" },
   { value: "4", label: "4\u00d7", description: "Quadruple resolution" },
+  { value: "8", label: "8\u00d7", description: "8\u00d7 resolution (heavy)" },
 ];
 
 export function ConfigPanel({

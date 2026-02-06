@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
+import { useTheme } from "next-themes";
+import { Sun, Moon } from "@phosphor-icons/react";
 import type {
   AppState,
   SourceImage,
@@ -15,6 +17,7 @@ import { ProcessingView } from "./processing-view";
 import { ResultView } from "./result-view";
 
 export function SkaleApp() {
+  const { theme, setTheme } = useTheme();
   const [appState, setAppState] = useState<AppState>("idle");
   const [sourceImage, setSourceImage] = useState<SourceImage | null>(null);
   const [config, setConfig] = useState<ProcessConfig>({
@@ -189,14 +192,44 @@ export function SkaleApp() {
               v2.0
             </span>
           </div>
-          <span
-            style={{
-              fontSize: "12px",
-              color: "var(--text-muted)",
-            }}
-          >
-            Local-first image enhancement
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span
+              style={{
+                fontSize: "12px",
+                color: "var(--text-muted)",
+              }}
+            >
+              Local-first image enhancement
+            </span>
+            <button
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              type="button"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "28px",
+                height: "28px",
+                borderRadius: "var(--radius-sm)",
+                background: "transparent",
+                border: "0.5px solid var(--border)",
+                cursor: "pointer",
+                color: "var(--text-muted)",
+                transition: "all var(--duration) var(--ease)",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = "var(--border-hover)";
+                e.currentTarget.style.color = "var(--text-primary)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = "var(--border)";
+                e.currentTarget.style.color = "var(--text-muted)";
+              }}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {theme === "dark" ? <Sun size={14} weight="bold" /> : <Moon size={14} weight="bold" />}
+            </button>
+          </div>
         </div>
       </header>
 

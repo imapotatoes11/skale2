@@ -127,6 +127,34 @@ async function runCanvasFallback(
   return URL.createObjectURL(blob);
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function loadEsrganModel(modelName: string, scale: number): Promise<any> {
+  if (modelName === "esrgan-slim") {
+    switch (scale) {
+      case 3: return (await import("@upscalerjs/esrgan-slim/3x")).default;
+      case 4: return (await import("@upscalerjs/esrgan-slim/4x")).default;
+      case 8: return (await import("@upscalerjs/esrgan-slim/8x")).default;
+      default: return (await import("@upscalerjs/esrgan-slim/2x")).default;
+    }
+  } else if (modelName === "esrgan-medium") {
+    switch (scale) {
+      case 3: return (await import("@upscalerjs/esrgan-medium/3x")).default;
+      case 4: return (await import("@upscalerjs/esrgan-medium/4x")).default;
+      case 8: return (await import("@upscalerjs/esrgan-medium/8x")).default;
+      default: return (await import("@upscalerjs/esrgan-medium/2x")).default;
+    }
+  } else if (modelName === "esrgan-thick") {
+    switch (scale) {
+      case 3: return (await import("@upscalerjs/esrgan-thick/3x")).default;
+      case 4: return (await import("@upscalerjs/esrgan-thick/4x")).default;
+      case 8: return (await import("@upscalerjs/esrgan-thick/8x")).default;
+      default: return (await import("@upscalerjs/esrgan-thick/2x")).default;
+    }
+  }
+  // Default fallback to esrgan-slim 2x
+  return (await import("@upscalerjs/esrgan-slim/2x")).default;
+}
+
 export async function processImage(
   image: HTMLImageElement,
   config: ProcessConfig,
@@ -160,40 +188,19 @@ export async function processImage(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let model: any;
 
-    // First, try to use the explicitly selected model if provided
-    if (config.model) {
-      switch (config.model) {
-        case "esrgan-slim":
-          // For esrgan-slim, use the scale to determine which variant
-          if (config.purpose === "upscale") {
-            if (config.scale === 4) {
-              model = (await import("@upscalerjs/esrgan-slim/4x")).default;
-            } else if (config.scale === 8) {
-              model = (await import("@upscalerjs/esrgan-slim/8x")).default;
-            } else {
-              model = (await import("@upscalerjs/esrgan-slim/2x")).default;
-            }
-          }
-          break;
-        case "maxim-denoise":
-          model = (await import("@upscalerjs/maxim-denoising")).default;
-          break;
-        case "maxim-deblur":
-          model = (await import("@upscalerjs/maxim-deblurring")).default;
-          break;
-      }
+    // Load the appropriate model based on config
+    if (config.model && config.purpose === "upscale") {
+      model = await loadEsrganModel(config.model, config.scale);
+    } else if (config.model === "maxim-denoise") {
+      model = (await import("@upscalerjs/maxim-denoising")).default;
+    } else if (config.model === "maxim-deblur") {
+      model = (await import("@upscalerjs/maxim-deblurring")).default;
     }
 
-    // If no model was loaded via config.model, fall back to purpose/scale-based selection
+    // Fallback to purpose/scale-based selection
     if (!model) {
       if (config.purpose === "upscale") {
-        if (config.scale === 4) {
-          model = (await import("@upscalerjs/esrgan-slim/4x")).default;
-        } else if (config.scale === 8) {
-          model = (await import("@upscalerjs/esrgan-slim/8x")).default;
-        } else {
-          model = (await import("@upscalerjs/esrgan-slim/2x")).default;
-        }
+        model = await loadEsrganModel("esrgan-slim", config.scale);
       } else if (config.purpose === "denoise") {
         model = (await import("@upscalerjs/maxim-denoising")).default;
       } else if (config.purpose === "deblur") {
