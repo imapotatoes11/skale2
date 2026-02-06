@@ -238,16 +238,19 @@ export async function processImage(
     });
 
     // Convert tensor to canvas and then to blob (reuse tf imported earlier in the function)
-    // tf.browser.toPixels expects values in [0, 255] range
+    // tf.browser.toPixels expects float32 values in [0, 1] range
     const resultTensor = result as TF.Tensor3D;
     const canvas = document.createElement("canvas");
     
-    // Clamp values to [0, 255] range to handle any out-of-range predictions.
+    // Normalize from [0, 255] to [0, 1] range for tf.browser.toPixels
+    // Clamp first to handle any out-of-range predictions, then normalize
     // Use try/finally to ensure tensor cleanup even if toPixels() throws.
-    const clampedTensor = resultTensor.clipByValue(0, 255) as TF.Tensor3D;
+    const clampedTensor = resultTensor.clipByValue(0, 255);
+    const normalizedTensor = clampedTensor.div(255) as TF.Tensor3D;
     try {
-      await tf.browser.toPixels(clampedTensor, canvas);
+      await tf.browser.toPixels(normalizedTensor, canvas);
     } finally {
+      normalizedTensor.dispose();
       clampedTensor.dispose();
     }
     
