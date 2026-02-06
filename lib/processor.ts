@@ -2,6 +2,17 @@ import type { ProcessConfig, ProcessingState } from "./types";
 
 type ProgressCallback = (state: ProcessingState) => void;
 
+/**
+ * Process an image using ML models or canvas fallback.
+ * 
+ * @returns An object containing:
+ *   - dataUrl: An object URL created with URL.createObjectURL()
+ *   - usedFallback: Whether the canvas fallback was used
+ * 
+ * @note The caller is responsible for calling URL.revokeObjectURL(dataUrl) 
+ * when the URL is no longer needed to prevent memory leaks.
+ */
+
 function isWebGLAvailable(): boolean {
   try {
     const canvas = document.createElement("canvas");
@@ -17,6 +28,15 @@ function isWebGLAvailable(): boolean {
   }
 }
 
+async function canvasToBlobAsync(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Failed to create blob"));
+    }, "image/png");
+  });
+}
+
 async function canvasScaleAsync(
   image: HTMLImageElement,
   scale: number,
@@ -28,12 +48,7 @@ async function canvasScaleAsync(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Failed to create blob"));
-    }, "image/png");
-  });
+  return canvasToBlobAsync(canvas);
 }
 
 async function canvasDenoiseAsync(image: HTMLImageElement): Promise<Blob> {
@@ -52,12 +67,7 @@ async function canvasDenoiseAsync(image: HTMLImageElement): Promise<Blob> {
   ctx.drawImage(image, 0, 0);
   ctx.globalAlpha = 1.0;
 
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Failed to create blob"));
-    }, "image/png");
-  });
+  return canvasToBlobAsync(canvas);
 }
 
 async function canvasDeblurAsync(image: HTMLImageElement): Promise<Blob> {
@@ -76,12 +86,7 @@ async function canvasDeblurAsync(image: HTMLImageElement): Promise<Blob> {
   ctx.filter = "none";
   ctx.globalCompositeOperation = "source-over";
 
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Failed to create blob"));
-    }, "image/png");
-  });
+  return canvasToBlobAsync(canvas);
 }
 
 async function runCanvasFallback(
@@ -241,12 +246,7 @@ export async function processImage(
       message: "Creating blob...",
     });
 
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((b) => {
-        if (b) resolve(b);
-        else reject(new Error("Failed to create blob"));
-      }, "image/png");
-    });
+    const blob = await canvasToBlobAsync(canvas);
 
     upscaler.dispose();
     (result as tf.Tensor3D).dispose();

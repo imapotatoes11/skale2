@@ -44,10 +44,12 @@ export function CustomSelect({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Focus first option when opening
+  // Focus listbox when opening
   useEffect(() => {
     if (isOpen) {
       setFocusedIndex(selectedIndex >= 0 ? selectedIndex : 0);
+      // Focus the listbox so keyboard events work immediately
+      listboxRef.current?.focus();
     }
   }, [isOpen, selectedIndex]);
 
