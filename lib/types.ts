@@ -19,7 +19,7 @@ export type ProcessingState = {
   message: string;
 };
 
-export type AppState = "idle" | "uploaded" | "processing" | "complete" | "error";
+export type AppState = "idle" | "converting" | "uploaded" | "processing" | "complete" | "error";
 
 export interface SourceImage {
   file: File;

@@ -2,12 +2,19 @@
 
 import { useState, useCallback, useRef } from "react";
 import { ImageSquare } from "@phosphor-icons/react";
+import { isHeicFile } from "@/lib/heic-utils";
 
 interface UploadZoneProps {
   onUpload: (file: File) => void;
 }
 
-const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const ACCEPTED_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+];
 
 export function UploadZone({ onUpload }: UploadZoneProps) {
   const [isDragOver, setIsDragOver] = useState(false);
@@ -15,7 +22,7 @@ export function UploadZone({ onUpload }: UploadZoneProps) {
 
   const handleFile = useCallback(
     (file: File) => {
-      if (ACCEPTED_TYPES.includes(file.type)) {
+      if (ACCEPTED_TYPES.includes(file.type) || isHeicFile(file)) {
         onUpload(file);
       }
     },
@@ -117,14 +124,14 @@ export function UploadZone({ onUpload }: UploadZoneProps) {
             marginTop: "4px",
           }}
         >
-          PNG, JPEG, or WebP
+          PNG, JPEG, WebP, or HEIC
         </p>
       </div>
 
       <input
         ref={inputRef}
         type="file"
-        accept={ACCEPTED_TYPES.join(",")}
+        accept={[...ACCEPTED_TYPES, ".heic", ".heif"].join(",")}
         onChange={handleChange}
         style={{ display: "none" }}
       />

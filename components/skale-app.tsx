@@ -8,6 +8,7 @@ import type {
   ProcessResult,
   ProcessingState,
 } from "@/lib/types";
+import { isHeicFile, convertHeicToJpeg } from "@/lib/heic-utils";
 import { UploadZone } from "./upload-zone";
 import { ConfigPanel } from "./config-panel";
 import { ProcessingView } from "./processing-view";
@@ -30,7 +31,7 @@ export function SkaleApp() {
   const [error, setError] = useState<string | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
 
-  const handleUpload = useCallback((file: File) => {
+  const loadImageFile = useCallback((file: File) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
@@ -47,10 +48,30 @@ export function SkaleApp() {
     };
     img.onerror = () => {
       setError("Failed to load image. Please try a different file.");
+      setAppState("idle");
       URL.revokeObjectURL(url);
     };
     img.src = url;
   }, []);
+
+  const handleUpload = useCallback(
+    async (file: File) => {
+      if (isHeicFile(file)) {
+        setAppState("converting");
+        setError(null);
+        try {
+          const converted = await convertHeicToJpeg(file);
+          loadImageFile(converted);
+        } catch {
+          setError("Failed to convert HEIC file. Please try a different image.");
+          setAppState("idle");
+        }
+      } else {
+        loadImageFile(file);
+      }
+    },
+    [loadImageFile],
+  );
 
   const handleProcess = useCallback(async () => {
     if (!imageRef.current) return;
@@ -206,6 +227,59 @@ export function SkaleApp() {
                 </p>
               )}
             </>
+          )}
+
+          {appState === "converting" && (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "12px",
+                padding: "48px 24px",
+              }}
+            >
+              <div
+                style={{
+                  width: "28px",
+                  height: "28px",
+                  borderRadius: "var(--radius-sm)",
+                  background: "var(--accent-bg)",
+                  border: "0.5px solid var(--border)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <div
+                  style={{
+                    width: "14px",
+                    height: "14px",
+                    border: "1.5px solid var(--accent)",
+                    borderTopColor: "transparent",
+                    borderRadius: "50%",
+                    animation: "spin 1s linear infinite",
+                  }}
+                />
+              </div>
+              <p
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  color: "var(--text-primary)",
+                }}
+              >
+                Converting HEIC to JPEG
+              </p>
+              <p
+                style={{
+                  fontSize: "12px",
+                  color: "var(--text-muted)",
+                }}
+              >
+                This may take a moment for large photos
+              </p>
+            </div>
           )}
 
           {appState === "uploaded" && sourceImage && (
