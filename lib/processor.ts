@@ -1,4 +1,5 @@
 import type { ProcessConfig, ProcessingState } from "./types";
+// Type-only import for TensorFlow.js types (runtime import is dynamic within processImage)
 import type * as TF from "@tensorflow/tfjs";
 
 type ProgressCallback = (state: ProcessingState) => void;
@@ -236,7 +237,7 @@ export async function processImage(
       message: "Converting result to image...",
     });
 
-    // Convert tensor to canvas and then to blob (reuse tf from line 147)
+    // Convert tensor to canvas and then to blob (reuse tf imported earlier in the function)
     const canvas = document.createElement("canvas");
     await tf.browser.toPixels(result as TF.Tensor3D, canvas);
     
