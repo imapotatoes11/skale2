@@ -74,24 +74,13 @@ export async function convertHeicToJpeg(file: File): Promise<File> {
     return new File([resultBlob], name, { type: "image/jpeg" });
   } catch (heic2anyError) {
     // heic2any failed — try browser-native HEIF decoding as fallback
-    try {
-      const nativeResult = await convertHeicViaBrowser(file);
-      if (nativeResult) return nativeResult;
+    const nativeResult = await convertHeicViaBrowser(file);
+    if (nativeResult) return nativeResult;
 
-      // Both methods failed - throw error with context
-      throw new Error(
-        "Could not convert HEIC file. The format may not be supported.",
-        { cause: heic2anyError }
-      );
-    } catch (browserError) {
-      // If browser conversion also threw, preserve both error contexts
-      if (browserError instanceof Error && browserError.message.includes("Could not convert")) {
-        throw browserError;
-      }
-      throw new Error(
-        "Could not convert HEIC file. The format may not be supported.",
-        { cause: { heic2anyError, browserError } }
-      );
-    }
+    // Both methods failed - throw error with context from both attempts
+    throw new Error(
+      "Could not convert HEIC file. The format may not be supported.",
+      { cause: heic2anyError }
+    );
   }
 }
