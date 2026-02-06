@@ -238,8 +238,13 @@ export async function processImage(
     });
 
     // Convert tensor to canvas and then to blob (reuse tf imported earlier in the function)
+    // Models output float32 in [0, 255] but tf.browser.toPixels expects
+    // float32 in [0, 1] — clamp and normalize before rendering.
+    const resultTensor = result as TF.Tensor3D;
+    const normalized = resultTensor.clipByValue(0, 255).div(255) as TF.Tensor3D;
     const canvas = document.createElement("canvas");
-    await tf.browser.toPixels(result as TF.Tensor3D, canvas);
+    await tf.browser.toPixels(normalized, canvas);
+    normalized.dispose();
     
     onProgress({
       step: "encoding",
