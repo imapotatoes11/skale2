@@ -28,23 +28,26 @@ export function isHeicFile(file: File): boolean {
 async function convertHeicViaBrowser(file: File): Promise<File | null> {
   try {
     const bitmap = await createImageBitmap(file);
-    const canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.drawImage(bitmap, 0, 0);
-    bitmap.close();
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(bitmap, 0, 0);
 
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.92),
-    );
-    if (!blob) return null;
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.92),
+      );
+      if (!blob) return null;
 
-    const name = file.name
-      .replace(/\.heic$/i, ".jpg")
-      .replace(/\.heif$/i, ".jpg");
-    return new File([blob], name, { type: "image/jpeg" });
+      const name = file.name
+        .replace(/\.heic$/i, ".jpg")
+        .replace(/\.heif$/i, ".jpg");
+      return new File([blob], name, { type: "image/jpeg" });
+    } finally {
+      bitmap.close();
+    }
   } catch {
     return null;
   }
@@ -69,13 +72,15 @@ export async function convertHeicToJpeg(file: File): Promise<File> {
       .replace(/\.heif$/i, ".jpg");
 
     return new File([resultBlob], name, { type: "image/jpeg" });
-  } catch {
-    // heic2any failed — try browser-native HEIF decoding as fallback
+  } catch (primaryError) {
+    // Primary conversion failed — try browser-native HEIF decoding as fallback
     const nativeResult = await convertHeicViaBrowser(file);
     if (nativeResult) return nativeResult;
 
+    // Both methods failed - throw error with context from primary attempt
     throw new Error(
       "Could not convert HEIC file. The format may not be supported.",
+      { cause: primaryError }
     );
   }
 }
